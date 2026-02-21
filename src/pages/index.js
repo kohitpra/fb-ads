@@ -178,7 +178,7 @@ const Index = () => {
     { label: "Purchase ROAS (return on ad spend)", key: "roas1" },
     { label: "Purchases conversion value", key: "endDate", currencySymbol: "$" },
     { label: "Results", key: "results" },
-    { label: "Cost per result", key: "shoppingValue" },
+    { label: "Cost per result", key: "shoppingValue", currencySymbol: "$" },
   ]);
   const [underlinedText, setUnderlinedText] = useState({});
   const [manuallyUnderlined, setManuallyUnderlined] = useState({});
@@ -249,12 +249,12 @@ const Index = () => {
   const handleChange = (e, rowIndex, columnKey) => {
     const updatedData = [...tableData];
     let value = e.target.value;
-    
+
     // If this is the endDate column (Purchases conversion value), ensure it has the correct currency symbol
     if (columnKey === "endDate") {
       const column = columns.find(col => col.key === "endDate");
       const currencySymbol = column?.currencySymbol || "$";
-      
+
       // If the value doesn't already have a currency symbol and it's not empty, add it
       if (value && !/[^\d.]/.test(value)) {
         // If it's a number or starts with a number, add the currency symbol
@@ -270,14 +270,12 @@ const Index = () => {
         }
       }
     }
-    
+
     updatedData[rowIndex][columnKey] = value;
     setTableData(updatedData);
   };
 
   const calculateTotals = () => {
-    const hasDollarSign = {};
-    const currencySymbols = {};
     let totalAmountSpent = 0;
     let totalPurchasesConversion = 0;
     let totalResults = 0;
@@ -285,9 +283,7 @@ const Index = () => {
     const totals = columns.reduce((totals, column) => {
       const key = column.key;
       let total = 0;
-      let hasCurrency = false;
-      let currencySymbol = column.currencySymbol || "$"; // Default currency symbol
-      
+
       for (const row of tableData) {
         const value = row[key];
         let numericValue = 0;
@@ -295,8 +291,6 @@ const Index = () => {
         if (typeof value === "number") {
           numericValue = value;
         } else if (typeof value === "string") {
-          // Check if the string has any non-numeric characters (likely a currency symbol)
-          if (/[^\d.]/.test(value)) hasCurrency = true;
           const cleaned = value.replace(/[^0-9.]/g, "");
           numericValue = parseFloat(cleaned) || 0;
         }
@@ -304,16 +298,12 @@ const Index = () => {
         total += numericValue;
       }
 
-      hasDollarSign[key] = hasCurrency;
-      currencySymbols[key] = currencySymbol;
+      const capitalizedKey =
+        key.charAt(0).toUpperCase() + key.slice(1);
 
-      const capitalizedKey = key.charAt(0).toUpperCase() + key.slice(1);
       totals[`total${capitalizedKey}`] = total;
-      totals[`hasDollar-${key}`] = hasCurrency;
-      totals[`currencySymbol-${key}`] = currencySymbol;
       totals[`isAverage-${key}`] = false;
 
-      // Track totals needed for derived values
       if (key === "moneySpent") totalAmountSpent = total;
       if (key === "endDate") totalPurchasesConversion = total;
       if (key === "results") totalResults = total;
@@ -321,23 +311,21 @@ const Index = () => {
       return totals;
     }, {});
 
-    // ROAS (Purchase ROAS) = endDate / moneySpent
-    const derivedRoas =
-      totalAmountSpent > 0 ? totalPurchasesConversion / totalAmountSpent : 0;
-
-    totals["totalRoas1"] = derivedRoas;
+    // ROAS
+    totals.totalRoas1 =
+      totalAmountSpent > 0
+        ? totalPurchasesConversion / totalAmountSpent
+        : 0;
     totals["isAverage-roas1"] = true;
 
-    // Cost per Result = moneySpent / results
-    const costPerResultAverage =
+    // Cost per result
+    totals.totalShoppingValue =
       totalResults > 0 ? totalAmountSpent / totalResults : 0;
-
-    // Store in shoppingValue (since that's the key for Cost per result)
-    totals["totalShoppingValue"] = costPerResultAverage;
     totals["isAverage-shoppingValue"] = true;
 
     return totals;
   };
+
 
   const totals = calculateTotals();
   const toggleColumnSelection = (key) => {
@@ -378,27 +366,25 @@ const Index = () => {
   };
 
   const toggleCurrencySymbol = (columnKey, customSymbol = null) => {
-    setColumns(prevColumns => 
+    setColumns(prevColumns =>
       prevColumns.map(column => {
         if (column.key === columnKey) {
           let newSymbol;
-          
+
           if (customSymbol) {
-            // Use the custom symbol provided
             newSymbol = customSymbol;
           } else {
-            // Toggle between $ and ₹
             newSymbol = column.currencySymbol === "$" ? "₹" : "$";
           }
-          
+
           return { ...column, currencySymbol: newSymbol };
         }
         return column;
       })
     );
-    
+
     // Update the table data to reflect the new currency symbol
-    setTableData(prevData => 
+    setTableData(prevData =>
       prevData.map(row => {
         const updatedRow = { ...row };
         if (updatedRow[columnKey] && typeof updatedRow[columnKey] === 'string') {
@@ -417,7 +403,7 @@ const Index = () => {
         return updatedRow;
       })
     );
-    
+
     // Reset the custom currency input after applying
     if (customSymbol) {
       setCustomCurrency("");
@@ -458,7 +444,7 @@ const Index = () => {
       const { data } = await res.json();
       if (data) {
         setTableData(data.tableData || []);
-        
+
         // Ensure columns have the currencySymbol property if they're loaded from the database
         if (data.columns) {
           const updatedColumns = data.columns.map(column => {
@@ -471,7 +457,7 @@ const Index = () => {
         } else {
           setColumns(columns);
         }
-        
+
         setManuallyUnderlined(data.manuallyUnderlined || {});
         setEditableText(data.editableText || {});
       }
@@ -484,7 +470,7 @@ const Index = () => {
     // Find the currency symbol for the endDate column
     const endDateColumn = columns.find(col => col.key === "endDate");
     const currencySymbol = endDateColumn?.currencySymbol || "$";
-    
+
     const updatedData = tableData.map((row) => {
       const parseNumber = (value) => {
         if (typeof value === "string") {
@@ -501,10 +487,10 @@ const Index = () => {
 
       const costPerResult =
         results > 0
-          ? `$${(amountSpent / results).toFixed(2)}`
+          ? `${currencySymbol}${(amountSpent / results).toFixed(2)}`
           : amountSpent > 0
-          ? "$0.00"
-          : "";
+            ? `${currencySymbol}0.00`
+            : "";
 
       const roas =
         amountSpent > 0 && purchasesConversion > 0
@@ -512,7 +498,7 @@ const Index = () => {
           : "";
 
       // Format the endDate value with the current currency symbol
-      const formattedEndDate = row.endDate ? 
+      const formattedEndDate = row.endDate ?
         (typeof row.endDate === 'string' && /[^\d.]/.test(row.endDate)) ?
           // If it has any non-numeric characters (likely a currency symbol)
           // Replace with the current currency symbol + the numeric value
@@ -596,6 +582,7 @@ const Index = () => {
             onClick={() => {
               if (customCurrency.trim()) {
                 toggleCurrencySymbol("endDate", customCurrency.trim());
+                toggleCurrencySymbol("shoppingValue", customCurrency.trim());
               }
             }}
           >
@@ -676,8 +663,8 @@ const Index = () => {
                         >
                           {/* Text with underline */}
                           {isEditing &&
-                          isEditing.rowIndex === rowIndex &&
-                          isEditing.columnKey === column.key ? (
+                            isEditing.rowIndex === rowIndex &&
+                            isEditing.columnKey === column.key ? (
                             <input
                               type="text"
                               value={row[column.key]}
@@ -697,8 +684,8 @@ const Index = () => {
                           ) : (
                             <span
                               ref={(el) =>
-                                (textRefs.current[`${rowIndex}-${column.key}`] =
-                                  el)
+                              (textRefs.current[`${rowIndex}-${column.key}`] =
+                                el)
                               }
                               onDoubleClick={() =>
                                 handleDoubleClick(rowIndex, column.key)
@@ -711,9 +698,9 @@ const Index = () => {
                                 textDecoration:
                                   (underlinedText?.rowIndex === rowIndex &&
                                     underlinedText?.columnKey === column.key) ||
-                                  manuallyUnderlined[
+                                    manuallyUnderlined[
                                     `${rowIndex}-${column.key}`
-                                  ]
+                                    ]
                                     ? "underline dotted"
                                     : "none",
                               }}
@@ -856,7 +843,7 @@ const Index = () => {
                           textDecoration:
                             (underlinedText?.rowIndex === "total" &&
                               underlinedText?.columnKey === column.key) ||
-                            manuallyUnderlined[`total-${column.key}`]
+                              manuallyUnderlined[`total-${column.key}`]
                               ? "underline dotted"
                               : "none",
                         }}
@@ -868,10 +855,9 @@ const Index = () => {
                           style={{ display: "inline" }}
                         >
                           {(() => {
-                            const totalKey = `total${
-                              column.key.charAt(0).toUpperCase() +
+                            const totalKey = `total${column.key.charAt(0).toUpperCase() +
                               column.key.slice(1)
-                            }`;
+                              }`;
                             const isAverage = totals[`isAverage-${column.key}`];
                             const value = totals[totalKey];
 
@@ -886,15 +872,13 @@ const Index = () => {
                               }
                             );
 
-                            const dollarPrefix = totals[
-                              `hasDollar-${column.key}`
-                            ]
-                              ? totals[`currencySymbol-${column.key}`] || "$"
-                              : "";
+                            const currencyPrefix =
+                              column.key === "endDate" || column.key === "shoppingValue"
+                                ? column.currencySymbol || "₹"
+                                : "";
 
-                            return `${
-                              isAverage ? "" : ""
-                            }${dollarPrefix}${formattedValue}`;
+                            return `${isAverage ? "" : ""
+                              }${currencyPrefix}${formattedValue}`;
                           })()}
                         </span>
                       </span>
@@ -914,10 +898,9 @@ const Index = () => {
                               ...editableText,
                               [column.key]:
                                 totals[
-                                  `total${
-                                    column.key.charAt(0).toUpperCase() +
-                                    column.key.slice(1)
-                                  }`
+                                `total${column.key.charAt(0).toUpperCase() +
+                                column.key.slice(1)
+                                }`
                                 ],
                             })
                           }
